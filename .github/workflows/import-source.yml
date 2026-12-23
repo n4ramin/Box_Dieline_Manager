@@ -1,0 +1,71 @@
+name: Import project source
+
+# این ورک‌فلو یک‌بار اجرا می‌شود: آرشیو سورس را دریافت، باز می‌کند و
+# همهٔ فایل‌ها را در همین مخزن commit می‌کند.
+# اجرا فقط با کامیت bootstrap یا اجرای دستی انجام می‌شود تا حلقه ایجاد نشود.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-source
+  cancel-in-progress: true
+
+jobs:
+  import:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.head_commit.message == 'chore: bootstrap repository'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download source archive
+        run: |
+          set -e
+          DL="https://tmpfiles.org/dl/1798052675.88361292623668f6/wyAQ4G8lYQRk/box-dieline-manager-source-v1.0.0.zip"
+          PAGE="https://tmpfiles.org/wyAQ4G8lYQRk/box-dieline-manager-source-v1.0.0.zip"
+
+          fetch() { curl -fsL --retry 3 --max-time 300 "$1" -o /tmp/source.zip; }
+
+          if ! fetch "$DL"; then
+            echo "signed link failed — scraping download page ..."
+            REAL=$(curl -fsL --max-time 60 "$PAGE" \
+                   | grep -oE 'https://tmpfiles\.org/dl/[0-9]+\.[a-z0-9]+/[^"]+' \
+                   | head -1 || true)
+            if [ -z "$REAL" ]; then
+              echo "::error::no download link found — archive may be expired"
+              exit 1
+            fi
+            echo "resolved: $REAL"
+            fetch "$REAL"
+          fi
+
+          # اطمینان از اینکه فایل واقعاً زیپ است نه صفحهٔ HTML
+          if ! head -c 2 /tmp/source.zip | grep -q "PK"; then
+            echo "::error::downloaded file is not a zip"
+            exit 1
+          fi
+          echo "archive ok: $(du -h /tmp/source.zip | cut -f1)"
+
+      - name: Unpack into repository
+        run: |
+          unzip -o /tmp/source.zip -d /tmp/unpacked
+          # نسخهٔ داخل آرشیو جایگزین ورک‌فلوی bootstrap نمی‌شود
+          rm -f /tmp/unpacked/.github/workflows/import-source.yml
+          cp -r /tmp/unpacked/. .
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: import full project source (web + android + docs)" \
+            || echo "nothing to commit"
+          git push

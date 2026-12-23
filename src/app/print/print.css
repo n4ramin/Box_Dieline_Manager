@@ -1,0 +1,411 @@
+/*
+ * استایل اختصاصی چاپ — Box Dieline Manager (PART 6)
+ *
+ * کاملاً مستقل از UI معمولی برنامه:
+ * - روی نمایشگر: پیش‌نمایش واقعی برگه‌های A4 (هر قالب = یک برگه)
+ * - هنگام چاپ: @page با اندازهٔ A4، حاشیهٔ کاغذ، Page Break کنترل‌شده و
+ *   جلوگیری از قطع شدن بلوک‌های مهم (جدول مشخصات، توضیحات، پیش‌نمایش)
+ *
+ * یادداشت طراحی Header/Footer: هدر/فوتر هر برگه «داخل جریان سند» رندر می‌شود
+ * (نه position:fixed) تا در صفحات ادامهٔ یک قالبِ بلند، محتوای واقعی هرگز زیر
+ * هدر/فوتر نرود؛ هر قالب از صفحهٔ تازه شروع می‌شود پس هر برگه هدر/فوتر دارد.
+ */
+
+.print-root {
+  --print-ink: #1c1917;
+  --print-muted: #78716c;
+  --print-line: #e2e0de;
+  --print-accent: #0f766e;
+
+  min-height: 100dvh;
+  padding: 24px 16px 56px;
+  background: #f4f2f0;
+  color: var(--print-ink);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* ---------- کنترل‌های چاپ (فقط نمایشگر) ---------- */
+.print-controls {
+  max-width: 210mm;
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.print-controls-note {
+  font-size: 13px;
+  color: var(--print-muted);
+}
+
+/* ---------- برگهٔ A4 روی نمایشگر ---------- */
+.print-sheet {
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  margin: 0 auto 24px;
+  padding: 13mm 13mm 11mm;
+  background: #fff;
+  border: 1px solid var(--print-line);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgb(28 25 23 / 0.1);
+  display: flex;
+  flex-direction: column;
+}
+
+.print-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px solid var(--print-ink);
+  padding-bottom: 10px;
+  break-inside: avoid;
+  break-after: avoid;
+}
+
+.print-doc-title {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+/* نام کارگاه از تنظیمات (PART 7) — در صورت تنظیم نبودن اصلاً رندر نمی‌شود */
+.print-doc-workshop {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.print-doc-subtitle {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--print-muted);
+}
+
+.print-doc-date {
+  font-size: 11px;
+  color: var(--print-muted);
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-sheet-body {
+  flex: 1 1 auto;
+  padding-top: 12px;
+}
+
+.print-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--print-line);
+  padding-top: 8px;
+  margin-top: 16px;
+  font-size: 10px;
+  color: var(--print-muted);
+  break-inside: avoid;
+}
+
+/* ---------- بخش هر قالب ---------- */
+.print-template-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--print-line);
+  break-inside: avoid;
+}
+
+.print-template-name {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.print-template-code {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--print-muted);
+}
+
+.print-status {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--print-line);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #fff;
+  color: var(--print-muted);
+}
+
+.print-status[data-status="ACTIVE"] {
+  background: var(--print-accent);
+  border-color: var(--print-accent);
+  color: #fff;
+}
+
+.print-status[data-status="DRAFT"] {
+  background: #f5f5f4;
+  border-color: #d6d3d1;
+  color: #44403c;
+}
+
+/* جدول مشخصات — شبکهٔ ۲ ستونی با خطوط داخلی */
+.print-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--print-line);
+  border: 1px solid var(--print-line);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  break-inside: avoid;
+}
+
+.print-info-item {
+  background: #fff;
+  padding: 7px 12px;
+}
+
+.print-info-label {
+  font-size: 10px;
+  color: var(--print-muted);
+}
+
+.print-info-value {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* توضیحات — متن طولانی مجاز است بین صفحات بشکند (عنوان با متن می‌ماند) */
+.print-note {
+  border: 1px solid var(--print-line);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.print-note-title,
+.print-section-title {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--print-muted);
+  margin-bottom: 4px;
+  break-after: avoid;
+}
+
+.print-note-text {
+  font-size: 12px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* پیش‌نمایش فایل خط‌برش */
+.print-preview {
+  border: 1px solid var(--print-line);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.print-preview-stage {
+  min-height: 30px;
+}
+
+.print-preview-stage img,
+.print-preview-stage canvas {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--print-line);
+  background: #fff;
+}
+
+.print-file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--print-line);
+  font-size: 10.5px;
+  color: var(--print-muted);
+}
+
+.print-preview-empty {
+  padding: 20px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--print-muted);
+}
+
+.print-file-unavailable {
+  padding: 14px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--print-muted);
+}
+
+/* ---------- جدول ردیف‌های فاکتور (PART 14) ---------- */
+.print-invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+  break-inside: avoid;
+  font-size: 12px;
+}
+
+.print-invoice-table th,
+.print-invoice-table td {
+  border: 1px solid var(--print-line);
+  padding: 7px 12px;
+  text-align: right;
+}
+
+.print-invoice-table th {
+  background: #f5f5f4;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--print-muted);
+}
+
+.print-invoice-table td.print-invoice-amount {
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-invoice-table .print-invoice-total td {
+  font-weight: 800;
+  background: #f5f5f4;
+}
+
+/* ---------- حالت خالی ---------- */
+.print-empty {
+  max-width: 210mm;
+  margin: 40px auto;
+  background: #fff;
+  border: 1px dashed var(--print-line);
+  border-radius: 8px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.print-empty h2 {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.print-empty p {
+  margin: 8px auto 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--print-muted);
+}
+
+.print-empty .print-controls {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* ---------- چاپ واقعی ---------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm 16mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .print-root {
+    min-height: 0;
+    padding: 0;
+    background: #fff;
+    font-size: 10.5pt;
+  }
+
+  /* کنترل‌ها و لینک‌های ناوبری فقط برای نمایشگر هستند */
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: block;
+    background: #fff;
+  }
+
+  /* هر قالب از صفحهٔ تازه شروع می‌شود (به‌جز اولین برگه) */
+  .print-sheet + .print-sheet {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  /* بلوک‌های مهم هرگز وسطشان قطع نمی‌شود */
+  .print-template-head,
+  .print-info-grid,
+  .print-preview,
+  .print-sheet-header,
+  .print-sheet-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-template-name {
+    font-size: 13pt;
+  }
+
+  .print-info-value {
+    font-size: 10pt;
+  }
+
+  .print-note-text {
+    font-size: 10pt;
+  }
+
+  /* جدول فاکتور (PART 14) */
+  .print-invoice-table {
+    font-size: 10pt;
+  }
+
+  .print-invoice-table th {
+    font-size: 8.5pt;
+  }
+
+  /* حاشیهٔ امن برای عناصر لینک‌دار در خروجی چاپ */
+  .print-status,
+  .print-doc-date,
+  .print-file-meta {
+    font-size: 8.5pt;
+  }
+
+  /* اگر پیش‌نمایش PDF/تصویر هنوز کامل نشده بود، جای خالی محفوظ بماند */
+  .print-preview-stage {
+    min-height: 40mm;
+  }
+}

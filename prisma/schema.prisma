@@ -1,0 +1,221 @@
+// Prisma schema — Box Dieline Manager
+// Database: SQLite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// دسته‌بندی قالب‌ها (مثلاً: جعبه دستمال‌کاغذی، جعبه پیتزا، کارتن تاشو و ...)
+model Category {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  templates Template[]
+
+  @@map("categories")
+}
+
+/// وضعیت چرخه عمر قالب جعبه
+/// (SQLite از Enum بومی پشتیبانی نمی‌کند؛ مقادیر مجاز در lib/validation.ts با Zod کنترل می‌شوند)
+model Template {
+  id   String @id @default(cuid())
+  name String
+  // کد یکتا (PART 14) — در SQLite چند مقدار NULL مجاز است (قالب بدون کد مشکلی ندارد)
+  // ولی کد غیرخالی باید یکتا باشد؛ همهٔ مسیرهای ورودی رشتهٔ خالی را به null نرمال می‌کنند
+  code String? @unique
+  quantity   Int?
+  length     Float
+  width      Float
+  height     Float
+  note       String?
+  status     String    @default("ACTIVE")
+
+  // قیمت‌گذاری (PART 12) — نرخ‌های اختیاری اختصاصی قالب؛
+  // مقدار null یعنی «نرخ اختصاصی ندارد» و محاسبه از پیش‌فرض‌های کارگاه (Setting) استفاده می‌کند
+  materialPricePerM2 Float?
+  laborCost          Float?
+  profitPercent      Float?
+  // قیمت محاسبه‌شدهٔ کل در آخرین ذخیرهٔ قالب (snapshot زمان ذخیره)؛
+  // null یعنی قیمت واقعی پیکربندی نشده (نرخ مؤثر مواد و اجرت هر دو صفر)
+  calculatedPrice    Float?
+  // زمان واقعی بایگانی — INVARIANT: status="ARCHIVED" ⇔ archivedAt≠null
+  archivedAt DateTime?
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  // فایل خط‌برش پیوست‌شده (SVG / PNG / JPG / PDF) — هر قالب یک فایل دارد
+  dielineFile DielineFile?
+
+  // سفارش‌های متصل به این قالب — حذف قالب سابقهٔ سفارش را پاک نمی‌کند؛
+  // فقط پیوند قالب در سفارش با SetNull خنثی می‌شود تا تاریخچه حفظ بماند
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("box_templates")
+}
+
+/// فایل خط‌برش پیوست‌شده به یک قالب
+/// (نام مدل DielineFile است تا با نوع DOM File در TypeScript تداخل نکند)
+model DielineFile {
+  id           String   @id @default(cuid())
+  templateId   String   @unique
+  template     Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  size         Int
+  // مسیر نسبی داخل دایرکتوری Storage (نام فایل سمت سرور تولید می‌شود، نه ورودی کاربر)
+  storagePath  String
+  // پیش‌نمایش مشتق‌شده؛ برای تصاویر همان فایل است و برای PDF null (رندر سمت کلاینت با PDF.js)
+  previewPath  String?
+  createdAt    DateTime @default(now())
+
+  @@index([templateId])
+  @@map("dieline_files")
+}
+
+/// تنظیمات برنامه (رکورد تکی با id=1) — فقط تنظیماتی که مصرف‌کنندهٔ واقعی دارند:
+/// مشخصات کارگاه در هدر/فوتر اسناد چاپ (/print/*) نمایش داده می‌شود.
+model Setting {
+  id              Int      @id @default(1)
+  workshopName    String   @default("")
+  workshopPhone   String   @default("")
+  workshopAddress String   @default("")
+
+  // قیمت‌گذاری پیش‌فرض (PART 12) — نرخ‌های کارگاه برای قالب‌هایی که نرخ اختصاصی ندارند
+  defaultMaterialPrice Float @default(0)
+  defaultLaborCost     Float @default(0)
+  defaultProfitPercent Float @default(0)
+
+  updatedAt       DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// مشتری کارگاه جعبه‌سازی — PART 10
+/// حذف مشتریِ دارای سفارش فعال (PENDING/CUTTING/READY) در لایهٔ داده با ۴۰۹ مسدود است؛
+/// مشتریِ فقط دارای سفارش تحویل‌شده/لغوشده قابل حذف است و سفارش‌های تاریخی او
+/// با Cascade همراهش حذف می‌شوند (رفتار اعلام‌شده در UI هم صادقانه توضیح داده می‌شود).
+model Customer {
+  id       String    @id @default(cuid())
+  name     String
+  phone    String?
+  company  String?
+  note     String?
+  orders   Order[]
+  invoices Invoice[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+/// سفارش چاپ جعبه — شماره سفارش یکتا (ORD-1001 به بعد) توسط سرور تولید می‌شود.
+/// SQLite از Enum بومی پشتیبانی نمی‌کند؛ مقادیر مجاز status با Zod در lib/validation.ts کنترل می‌شود.
+model Order {
+  id          String    @id @default(cuid())
+  orderNumber String    @unique
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  // قالب اختیاری است؛ حذف قالب سفارش را حذف نمی‌کند (SetNull) تا سابقهٔ سفارش بماند
+  templateId  String?
+  template    Template? @relation(fields: [templateId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  quantity    Int
+  unitPrice   Float?
+  totalPrice  Float?
+  status      String    @default("PENDING")
+  dueDate     DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // فاکتورهای صادرشده برای این سفارش (PART 14) — حذف سفارش تاریخچهٔ فاکتور را پاک نمی‌کند (SetNull)
+  invoices Invoice[]
+
+  @@index([customerId])
+  @@index([templateId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+/// فاکتور کارگاه — PART 14
+/// شماره فاکتور یکتا (INV-1001 به بعد) توسط سرور تولید می‌شود (همان روش اتمی سفارش‌ها).
+/// SQLite از Enum بومی پشتیبانی نمی‌کند؛ مقادیر مجاز status (UNPAID/PAID/CANCELLED)
+/// با Zod در lib/validation.ts کنترل می‌شوند.
+/// حذف فاکتور پرداخت‌شده (PAID) در لایهٔ داده با ۴۰۹ مسدود است تا اسناد مالی
+/// پرداخت‌شده بدون تصمیم صریح از بین نروند.
+model Invoice {
+  id            String   @id @default(cuid())
+  invoiceNumber String   @unique
+  // ستون nullable است (PART 14-B) تا حذف مشتری بتواند پیوند را خنثی کند (SetNull)
+  // بدون آن‌که سند مالی حذف شود؛ در لحظهٔ صدور، مشتری همچنان الزامی است
+  // (اعتبارسنجی لایهٔ برنامه invoiceCreateSchema) و هیچ مسیر نوشتن دیگری null ذخیره نمی‌کند.
+  customerId    String?
+  // حذف مشتری فاکتور را حذف نمی‌کند (SetNull) — تاریخچهٔ مالی/فروش می‌ماند و
+  // فاکتور بی‌مشتری با برچسب «مشتری حذف‌شده» در UI نمایش داده می‌شود.
+  customer      Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  // سفارش اختیاری است؛ حذف سفارش فاکتور را حذف نمی‌کند (SetNull) تا سند مالی بماند
+  orderId       String?
+  order         Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  // مبلغ نهایی فاکتور — هنگام صدور از مبلغ سفارش پیش‌پر ولی همیشه قابل ویرایش است
+  amount        Float
+  status        String   @default("UNPAID")
+  issuedAt      DateTime @default(now())
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([orderId])
+  @@index([status])
+  @@index([issuedAt])
+  @@map("invoices")
+}
+
+/// تنظیمات خروجی چاپ (PART 13) — هر بخش برگهٔ چاپ یک Toggle مستقل دارد.
+/// رکورد تکی: ذخیره همیشه با شناسهٔ ثابت «print-settings» انجام می‌شود تا
+/// upsert اتمی و قطعی باشد (هیچ‌گاه دو رکورد ساخته نمی‌شود)؛
+/// مقدار پیش‌فرض(cuid) در Schema باقی است ولی مسیر نوشتن برنامه از آن عبور نمی‌کند.
+model PrintSettings {
+  id                      String   @id @default(cuid())
+  showPageTitle           Boolean  @default(true)
+  showManagementSubtitle  Boolean  @default(true)
+  showTopPrintMeta        Boolean  @default(true)
+  showTemplateName        Boolean  @default(true)
+  showTemplateCode        Boolean  @default(true)
+  showStatusBadge         Boolean  @default(true)
+  showDimensions          Boolean  @default(true)
+  showOrderQuantity       Boolean  @default(true)
+  showCategory            Boolean  @default(true)
+  showCreatedDate         Boolean  @default(true)
+  showDescription         Boolean  @default(true)
+  showDielineSection      Boolean  @default(true)
+  showDielinePreview      Boolean  @default(true)
+  showDielineFileName     Boolean  @default(true)
+  showDielineFileType     Boolean  @default(true)
+  showDielineFileSize     Boolean  @default(true)
+  showCustomer            Boolean  @default(false)
+  showPrice               Boolean  @default(false)
+  showFooterPrintDate     Boolean  @default(true)
+  showFooterBranding      Boolean  @default(true)
+  showFooterVersion       Boolean  @default(true)
+  hideEmptyFields         Boolean  @default(false)
+  customHeaderText        String?
+  customFooterText        String?
+  updatedAt               DateTime @updatedAt
+
+  @@map("print_settings")
+}

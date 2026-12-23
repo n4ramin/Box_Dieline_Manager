@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- آیکون جعبهٔ ساده -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 L82,41 L82,67 L54,82 L26,67 L26,41 Z" />
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M54,26 L82,41 L54,56 L26,41 Z" />
+    <path
+        android:strokeColor="#0F766E"
+        android:strokeWidth="3"
+        android:pathData="M54,56 L54,82" />
+</vector>

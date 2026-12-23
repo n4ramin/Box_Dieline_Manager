@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مدیریت قالب جعبه</string>
+    <string name="setup_title">اتصال به سرور</string>
+    <string name="setup_message">آدرس سرور برنامه را وارد کنید (مثلاً https://example.com)</string>
+    <string name="setup_hint">https://…</string>
+    <string name="setup_save">ذخیره و ادامه</string>
+    <string name="error_message">اتصال برقرار نشد. از اینترنت و آدرس سرور مطمئن شوید.</string>
+    <string name="retry">تلاش دوباره</string>
+</resources>
